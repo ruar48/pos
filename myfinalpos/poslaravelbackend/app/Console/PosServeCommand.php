@@ -2,24 +2,12 @@
 
 namespace App\Console;
 
-use App\Support\PosApiLogger;
 use Illuminate\Foundation\Console\ServeCommand;
 
 use function Illuminate\Support\php_binary;
 
 class PosServeCommand extends ServeCommand
 {
-    public function handle()
-    {
-        PosApiLogger::bootstrap('info', [
-            'message' => 'artisan.serve.start',
-            'php' => PosApiLogger::phpEnvironmentContext(),
-            'server_command' => $this->serverCommand(),
-        ]);
-
-        return parent::handle();
-    }
-
     /**
      * @return array<int, string>
      */

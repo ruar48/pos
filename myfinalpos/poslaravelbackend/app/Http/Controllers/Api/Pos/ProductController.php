@@ -180,29 +180,17 @@ class ProductController extends Controller
 
     private function store(Request $request): JsonResponse
     {
-        PosApiLogger::info('product.store.start', PosApiLogger::requestContext($request));
-
         try {
             $payload = $this->parseProductPayload($request);
         } catch (\InvalidArgumentException $e) {
-            PosApiLogger::warning('product.store.validation_failed', [
-                'reason' => $e->getMessage(),
-            ] + PosApiLogger::requestContext($request));
-
             return $this->posError($e->getMessage(), 400);
         } catch (\RuntimeException $e) {
-            PosApiLogger::error('product.store.image_failed', PosApiLogger::requestContext($request), $e);
+            PosApiLogger::error($e);
 
             return $this->posError($e->getMessage(), 500);
         }
 
         if ($payload['name'] === '' || $payload['category_name'] === '' || $payload['price'] < 0) {
-            PosApiLogger::warning('product.store.missing_required_fields', [
-                'name' => $payload['name'],
-                'category' => $payload['category_name'],
-                'price' => $payload['price'],
-            ]);
-
             return $this->posError('name, category, and valid price are required', 400);
         }
 
@@ -266,12 +254,6 @@ class ProductController extends Controller
                 (float) $payload['stock'],
             );
 
-            PosApiLogger::info('product.store.success', [
-                'product_id' => $productId,
-                'name' => $payload['name'],
-                'image_url' => $payload['image_url'],
-            ]);
-
             return $this->posSuccess([
                 'message' => 'Product saved successfully',
                 'data' => $this->fetchProductRow($productId),
@@ -282,10 +264,6 @@ class ProductController extends Controller
             return $this->posError($e->getMessage(), 400);
         } catch (\Throwable $e) {
             DB::rollBack();
-
-            PosApiLogger::error('product.store.failed', [
-                'name' => $payload['name'] ?? null,
-            ] + PosApiLogger::requestContext($request), $e);
 
             return $this->posServerError($e);
         }
@@ -314,16 +292,9 @@ class ProductController extends Controller
         try {
             $payload = $this->parseProductPayload($request, (array) $existing);
         } catch (\InvalidArgumentException $e) {
-            PosApiLogger::warning('product.update.validation_failed', [
-                'product_id' => $productId,
-                'reason' => $e->getMessage(),
-            ] + PosApiLogger::requestContext($request));
-
             return $this->posError($e->getMessage(), 400);
         } catch (\RuntimeException $e) {
-            PosApiLogger::error('product.update.image_failed', [
-                'product_id' => $productId,
-            ] + PosApiLogger::requestContext($request), $e);
+            PosApiLogger::error($e);
 
             return $this->posError($e->getMessage(), 500);
         }
@@ -467,10 +438,6 @@ class ProductController extends Controller
                 'message' => 'Product removed successfully',
             ]);
         } catch (\Throwable $e) {
-            PosApiLogger::error('product.delete.failed', [
-                'product_id' => $productId,
-            ] + PosApiLogger::requestContext($request), $e);
-
             return $this->posServerError($e);
         }
     }
@@ -610,30 +577,11 @@ class ProductController extends Controller
     {
         $base64 = trim((string) $request->input('image_base64', ''));
         if ($base64 !== '') {
-            PosApiLogger::info('product.image.save.start', [
-                'filename' => $request->input('image_filename'),
-                'mime_type' => $request->input('image_mime_type'),
-                'base64_chars' => strlen($base64),
-            ]);
-
-            try {
-                $saved = ProductImageStorage::saveBase64(
-                    $base64,
-                    (string) $request->input('image_filename', 'upload.jpg'),
-                    (string) $request->input('image_mime_type', 'image/jpeg'),
-                );
-            } catch (\Throwable $throwable) {
-                PosApiLogger::error('product.image.save.failed', [
-                    'filename' => $request->input('image_filename'),
-                    'mime_type' => $request->input('image_mime_type'),
-                    'base64_chars' => strlen($base64),
-                ], $throwable);
-                throw $throwable;
-            }
-
-            PosApiLogger::info('product.image.save.success', [
-                'image_url' => $saved['image_url'],
-            ]);
+            $saved = ProductImageStorage::saveBase64(
+                $base64,
+                (string) $request->input('image_filename', 'upload.jpg'),
+                (string) $request->input('image_mime_type', 'image/jpeg'),
+            );
 
             return $saved['image_url'];
         }

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\Pos;
 use App\Http\Controllers\Controller;
 use App\Services\Pos\LowStockNotificationService;
 use App\Support\CatalogStockRevision;
-use App\Support\PosApiLogger;
 use App\Support\PosApiResponse;
 use App\Support\PosHelpers;
 use App\Support\StockLedger;
@@ -70,8 +69,6 @@ class InventoryController extends Controller
 
     private function updateStock(Request $request): JsonResponse
     {
-        PosApiLogger::info('inventory.update.start', PosApiLogger::requestContext($request));
-
         $productId = (int) $request->input('product_id', 0);
         $hasStock = $request->exists('stock');
         $hasDelta = $request->exists('delta');
@@ -115,11 +112,6 @@ class InventoryController extends Controller
             // still negative afterwards (e.g. -10 + 5); only going lower is blocked.
             if (! $this->allowNegativeStock() && $newStock < 0 && $newStock < $currentStock) {
                 DB::rollBack();
-                PosApiLogger::warning('inventory.update.rejected_negative_stock', [
-                    'product_id' => $productId,
-                    'current_stock' => $currentStock,
-                    'requested_stock' => $newStock,
-                ]);
 
                 return $this->posError('Stock cannot be negative', 400);
             }
@@ -182,20 +174,10 @@ class InventoryController extends Controller
         } catch (\Throwable $e) {
             DB::rollBack();
 
-            PosApiLogger::error('inventory.update.failed', [
-                'product_id' => $productId,
-            ], $e);
-
             return $this->posServerError($e);
         }
 
         $updated = $this->fetchProductRow($productId);
-
-        PosApiLogger::info('inventory.update.success', [
-            'product_id' => $productId,
-            'previous_stock' => $currentStock,
-            'new_stock' => $newStock,
-        ]);
 
         return $this->posSuccess([
             'message' => 'Stock updated successfully',

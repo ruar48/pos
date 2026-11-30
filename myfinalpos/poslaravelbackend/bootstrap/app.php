@@ -15,7 +15,6 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function (): void {
             Route::middleware([
                 'api',
-                \App\Http\Middleware\LogPosApiRequests::class,
                 \App\Http\Middleware\PosApiToken::class,
             ])
                 ->prefix('pos_app')
@@ -37,19 +36,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 || ($request->is('pos/*') && $request->expectsJson()),
         );
 
-        $exceptions->reportable(function (\Throwable $throwable): void {
-            $request = request();
-            if ($request === null || ! $request->is('pos_app/*')) {
-                return;
-            }
-
-            \App\Support\PosApiLogger::error(
-                'exception.reported',
-                \App\Support\PosApiLogger::requestContext($request),
-                $throwable,
-            );
-        });
-
         $exceptions->render(function (\Throwable $throwable, Request $request) {
             if (! $request->is('pos_app/*')) {
                 return null;
@@ -70,12 +56,6 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($status < 500) {
                 return null;
             }
-
-            \App\Support\PosApiLogger::error(
-                'pos_api.unhandled',
-                \App\Support\PosApiLogger::requestContext($request),
-                $throwable,
-            );
 
             return response()->json([
                 'success' => false,

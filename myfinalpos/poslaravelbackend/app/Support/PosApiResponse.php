@@ -39,7 +39,7 @@ trait PosApiResponse
         int $status = 500,
         array $extra = [],
     ): JsonResponse {
-        PosApiLogger::error('pos_api.server_error', [], $throwable);
+        PosApiLogger::error($throwable);
 
         return $this->posError(
             PosApiExceptionMessage::forClient($throwable),

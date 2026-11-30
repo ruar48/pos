@@ -20,12 +20,7 @@ class LowStockNotificationService
         try {
             $this->evaluate($productId, $previousStock, $newStock);
         } catch (\Throwable $e) {
-            PosApiLogger::warning('low_stock.notify.failed', [
-                'product_id' => $productId,
-                'previous_stock' => $previousStock,
-                'new_stock' => $newStock,
-                'message' => $e->getMessage(),
-            ]);
+            PosApiLogger::error($e);
         }
     }
 
@@ -74,10 +69,6 @@ class LowStockNotificationService
 
         $recipients = $this->resolveRecipients();
         if ($recipients === []) {
-            PosApiLogger::warning('low_stock.notify.no_recipients', [
-                'product_id' => $productId,
-            ]);
-
             return;
         }
 
@@ -97,13 +88,6 @@ class LowStockNotificationService
                 ->where('id', $productId)
                 ->update(['low_stock_notified_at' => now()]);
         }
-
-        PosApiLogger::info('low_stock.notify.sent', [
-            'product_id' => $productId,
-            'stock' => $currentStock,
-            'reorder_level' => $reorderLevel,
-            'recipient_count' => count($recipients),
-        ]);
     }
 
     public function effectiveReorderLevel(int $reorderLevel): int

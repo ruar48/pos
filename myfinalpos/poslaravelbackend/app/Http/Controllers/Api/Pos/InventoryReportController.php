@@ -71,6 +71,11 @@ class InventoryReportController extends Controller
             $deducted = $m ? (float) $m->deducted : 0;
             $sold = $m ? (float) $m->sold : 0;
 
+            // Where Added came from: stock put back by a POS void/refund/return,
+            // or stock a person added (inventory, product form, import).
+            $addedRefund = $m ? (float) $m->added_refund : 0;
+            $addedManual = round($added - $addedRefund, 3);
+
             // An "Update" (exact count) is not an add or deduction: it is left
             // out of both columns and folded into Beginning instead, so
             // beginning + added - deducted still equals ending.
@@ -108,6 +113,8 @@ class InventoryReportController extends Controller
                 'image_url' => $p->image_url,
                 'beginning' => $beginning,
                 'added' => $added,
+                'added_refund' => $addedRefund,
+                'added_manual' => $addedManual,
                 'deducted' => $deducted,
                 'sold' => $sold,
                 'ending' => $ending,
@@ -217,6 +224,8 @@ class InventoryReportController extends Controller
         $filteredTotals = [
             'beginning' => 0,
             'added' => 0,
+            'added_refund' => 0,
+            'added_manual' => 0,
             'deducted' => 0,
             'sold' => 0,
             'ending' => 0,
@@ -226,6 +235,8 @@ class InventoryReportController extends Controller
         foreach ($filteredRows as $row) {
             $filteredTotals['beginning'] += $row['beginning'];
             $filteredTotals['added'] += $row['added'];
+            $filteredTotals['added_refund'] += $row['added_refund'];
+            $filteredTotals['added_manual'] += $row['added_manual'];
             $filteredTotals['deducted'] += $row['deducted'];
             $filteredTotals['sold'] += $row['sold'];
             $filteredTotals['ending'] += $row['ending'];
@@ -311,6 +322,7 @@ class InventoryReportController extends Controller
                     SUM(CASE WHEN created_at >= :start1 THEN quantity_delta ELSE 0 END) AS delta_from_start,
                     SUM(CASE WHEN created_at > :end1 THEN quantity_delta ELSE 0 END) AS delta_after_end,
                     SUM(CASE WHEN created_at BETWEEN :start2 AND :end2 AND NOT (type = "adjustment" AND note LIKE "Stock update:%") AND quantity_delta > 0 THEN quantity_delta ELSE 0 END) AS added,
+                    SUM(CASE WHEN created_at BETWEEN :start6 AND :end6 AND type = "refund" AND quantity_delta > 0 THEN quantity_delta ELSE 0 END) AS added_refund,
                     SUM(CASE WHEN created_at BETWEEN :start3 AND :end3 AND NOT (type = "adjustment" AND note LIKE "Stock update:%") AND quantity_delta < 0 THEN -quantity_delta ELSE 0 END) AS deducted,
                     SUM(CASE WHEN created_at BETWEEN :start5 AND :end5 AND type = "adjustment" AND note LIKE "Stock update:%" THEN quantity_delta ELSE 0 END) AS count_update,
                     SUM(CASE WHEN created_at BETWEEN :start4 AND :end4 AND type = "sale" THEN -quantity_delta ELSE 0 END) AS sold
@@ -327,6 +339,8 @@ class InventoryReportController extends Controller
                 'end4' => $endDt,
                 'start5' => $startDt,
                 'end5' => $endDt,
+                'start6' => $startDt,
+                'end6' => $endDt,
             ],
         );
 

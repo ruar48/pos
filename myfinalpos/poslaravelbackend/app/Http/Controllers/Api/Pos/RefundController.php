@@ -68,11 +68,6 @@ class RefundController extends Controller
             }
         }
 
-        PosApiLogger::info('refunds.create.start', [
-            'order_id' => $orderId,
-            'refund_type' => $refundType,
-        ]);
-
         try {
             $result = DB::transaction(function () use (
                 $orderId,
@@ -383,11 +378,6 @@ class RefundController extends Controller
                 ];
             });
 
-            PosApiLogger::info('refunds.create.success', [
-                'order_id' => $orderId,
-                'refund_id' => $result['refund_id'],
-            ]);
-
             if (($result['units_restored'] ?? 0) > 0) {
                 CatalogStockRevision::bump();
             }
@@ -403,14 +393,15 @@ class RefundController extends Controller
 
             return $this->posSuccess($result);
         } catch (\RuntimeException $e) {
-            PosApiLogger::warning('refunds.create.validation', ['message' => $e->getMessage()]);
+            // A database error is a RuntimeException as well; keep a trace of those.
+            if ($e instanceof \PDOException) {
+                PosApiLogger::error($e);
+            }
 
             $status = str_contains($e->getMessage(), 'not found') ? 404 : 400;
 
             return $this->posError($e->getMessage(), $status);
         } catch (\Throwable $e) {
-            PosApiLogger::error('refunds.create.failed', ['message' => $e->getMessage()]);
-
             return $this->posServerError($e);
         }
     }

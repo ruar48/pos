@@ -239,6 +239,8 @@ const ITEMS_PER_PAGE = 100;
 const EMPTY_FILTERED_TOTALS: InventoryFilteredTotals = {
     beginning: 0,
     added: 0,
+    added_refund: 0,
+    added_manual: 0,
     deducted: 0,
     sold: 0,
     ending: 0,
@@ -259,6 +261,8 @@ function downloadInventoryCsv(rows: InventoryRow[]) {
         'Option',
         'Beginning',
         'Added',
+        'Added - Void/Refund',
+        'Added - Manual',
         'Deducted',
         'Sold',
         'Current',
@@ -281,6 +285,8 @@ function downloadInventoryCsv(rows: InventoryRow[]) {
                 escape(r.option ?? ''),
                 r.beginning,
                 r.added,
+                r.added_refund,
+                r.added_manual,
                 r.deducted,
                 r.sold,
                 r.ending,
@@ -833,6 +839,14 @@ export default function PosInventory() {
                                         </td>
                                         <td className="px-3 py-3 text-right tabular-nums text-primary">
                                             {formatInt(filteredTotals.added)}
+                                            <AddedBreakdown
+                                                refund={
+                                                    filteredTotals.added_refund
+                                                }
+                                                manual={
+                                                    filteredTotals.added_manual
+                                                }
+                                            />
                                         </td>
                                         <td className="px-3 py-3 text-right tabular-nums text-amber-600">
                                             {formatInt(filteredTotals.deducted)}
@@ -965,14 +979,44 @@ function StockStatusBadges({
     return null;
 }
 
+/** Shows whether Added came from a POS void/refund or was entered by a person. */
+function AddedBreakdown({
+    refund = 0,
+    manual = 0,
+}: {
+    refund?: number;
+    manual?: number;
+}) {
+    if (refund <= 0 && manual <= 0) return null;
+
+    return (
+        <div className="mt-0.5 text-[11px] font-medium whitespace-nowrap">
+            {refund > 0 ? (
+                <p className="text-destructive">
+                    Void/Refund +{formatInt(refund)}
+                </p>
+            ) : null}
+            {manual > 0 ? (
+                <p className="text-muted-foreground">
+                    Manual +{formatInt(manual)}
+                </p>
+            ) : null}
+        </div>
+    );
+}
+
 function MovementCells({
     beginning,
     added,
+    addedRefund,
+    addedManual,
     deducted,
     compact = false,
 }: {
     beginning: number;
     added: number;
+    addedRefund?: number;
+    addedManual?: number;
     deducted: number;
     compact?: boolean;
 }) {
@@ -990,9 +1034,15 @@ function MovementCells({
             </td>
             <td className={cn(cellClass, 'text-right tabular-nums')}>
                 {added > 0 ? (
-                    <span className="font-semibold text-primary">
-                        +{formatInt(added)}
-                    </span>
+                    <>
+                        <span className="font-semibold text-primary">
+                            +{formatInt(added)}
+                        </span>
+                        <AddedBreakdown
+                            refund={addedRefund}
+                            manual={addedManual}
+                        />
+                    </>
                 ) : (
                     <span className="text-muted-foreground">0</span>
                 )}
@@ -1091,6 +1141,8 @@ function InventoryTableRowGroup({
                 <MovementCells
                     beginning={row.beginning}
                     added={row.added}
+                    addedRefund={row.added_refund}
+                    addedManual={row.added_manual}
                     deducted={row.deducted}
                 />
                 <CurrentStockCell
@@ -1169,6 +1221,8 @@ function InventoryTableRowGroup({
                 <MovementCells
                     beginning={row.beginning}
                     added={row.added}
+                    addedRefund={row.added_refund}
+                    addedManual={row.added_manual}
                     deducted={row.deducted}
                 />
                 <CurrentStockCell

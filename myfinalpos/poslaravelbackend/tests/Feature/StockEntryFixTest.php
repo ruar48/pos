@@ -210,3 +210,30 @@ test('Remove below zero follows the negative-stock setting', function () {
     expect(stockNow())->toBe(-3.0)
         ->and((float) DB::table('stock_movements')->value('quantity_delta'))->toBe(-15.0);
 });
+
+test('Added tells stock put back by a POS void/refund apart from a manual add', function () {
+    addStock(10)->assertOk();
+    DB::table('orders')->insert(['id' => 1, 'total_amount' => 500]);
+    DB::table('order_items')->insert([
+        'id' => 1, 'order_id' => 1, 'product_id' => 1, 'product_name' => 'ACC Feeds 40kg',
+        'quantity' => 5, 'price' => 100, 'total' => 500,
+    ]);
+    $this->postJson('/pos/transactions/refund', [
+        'order_id' => 1, 'refund_type' => 'items', 'reason' => 'Void',
+        'items' => [['order_item_id' => 1, 'quantity' => 3]],
+    ])->assertOk();
+    expect(stockNow())->toBe(25.0);
+
+    $row = reportRow();
+    expect((float) $row['added'])->toBe(13.0)
+        ->and((float) $row['added_refund'])->toBe(3.0)
+        ->and((float) $row['added_manual'])->toBe(10.0)
+        ->and((float) $row['beginning'] + (float) $row['added'] - (float) $row['deducted'])->toBe((float) $row['ending']);
+
+    // The paginated report (admin page) totals the two sources as well.
+    $today = now()->toDateString();
+    $json = test()->getJson("/pos/inventory/report?start={$today}&end={$today}&page=1")->assertOk()->json();
+    $totals = $json['meta']['filtered_totals'] ?? $json['data']['meta']['filtered_totals'];
+    expect((float) $totals['added_refund'])->toBe(3.0)
+        ->and((float) $totals['added_manual'])->toBe(10.0);
+});

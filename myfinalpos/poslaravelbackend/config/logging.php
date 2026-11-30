@@ -65,13 +65,6 @@ return [
             'replace_placeholders' => true,
         ],
 
-        'pos_api' => [
-            'driver' => 'single',
-            'path' => storage_path('logs/pos-api.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
-            'replace_placeholders' => true,
-        ],
-
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

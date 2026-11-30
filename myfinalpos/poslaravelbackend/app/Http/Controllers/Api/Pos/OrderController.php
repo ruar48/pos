@@ -41,8 +41,6 @@ class OrderController extends Controller
             );
         }
 
-        PosApiLogger::info('orders.create.start', PosApiLogger::requestContext($request));
-
         $body = $request->all();
         $customerId = (int) ($body['customer_id'] ?? 0);
         $isWalkIn = ! empty($body['is_walk_in']) || $customerId <= 0;
@@ -88,11 +86,6 @@ class OrderController extends Controller
 
         $existingOrderId = $this->findOrderByClientUuid($clientOrderUuid);
         if ($existingOrderId !== null) {
-            PosApiLogger::info('orders.create.duplicate', [
-                'order_id' => $existingOrderId,
-                'client_order_uuid' => $clientOrderUuid,
-            ]);
-
             return $this->posSuccess([
                 'message' => 'Order already saved',
                 'order_id' => $existingOrderId,
@@ -611,8 +604,6 @@ class OrderController extends Controller
             }, 3); // retried on a deadlock; every attempt starts from the request values
 
             $orderId = (int) ($checkout['order_id'] ?? 0);
-            PosApiLogger::info('orders.create.success', ['order_id' => $orderId]);
-
             // The sale is committed. Nothing below may turn this into an error
             // response - the tablet would show the sale as failed and the
             // cashier would ring it up again.
@@ -624,7 +615,7 @@ class OrderController extends Controller
                     $notifier->afterStockChange((int) $productId, $previousStock, $previousStock - $sold);
                 }
             } catch (\Throwable $e) {
-                PosApiLogger::error('orders.create.low_stock_notify_failed', ['order_id' => $orderId], $e);
+                PosApiLogger::error($e);
             }
 
             try {
@@ -640,7 +631,7 @@ class OrderController extends Controller
                     app(CashDrawerService::class)->forgetSalesCacheForRange($startDt, $endDt);
                 }
             } catch (\Throwable $e) {
-                PosApiLogger::error('orders.create.cache_bump_failed', ['order_id' => $orderId], $e);
+                PosApiLogger::error($e);
             }
 
             return $this->posSuccess([
@@ -651,8 +642,6 @@ class OrderController extends Controller
             ], 201);
         } catch (\DomainException $e) {
             // Server total differs from what the tablet charged (see above).
-            PosApiLogger::warning('orders.create.total_mismatch', ['message' => $e->getMessage()]);
-
             return $this->posError($e->getMessage(), 409);
         } catch (QueryException $e) {
             // Two retries of the same sale raced past the duplicate check:
@@ -666,18 +655,12 @@ class OrderController extends Controller
                 ], 201);
             }
 
-            PosApiLogger::error('orders.create.failed', ['message' => $e->getMessage()]);
-
             return $this->posServerError($e);
         } catch (\RuntimeException $e) {
-            PosApiLogger::warning('orders.create.validation', ['message' => $e->getMessage()]);
-
             $status = str_contains($e->getMessage(), 'not found') ? 404 : 400;
 
             return $this->posError($e->getMessage(), $status);
         } catch (\Throwable $e) {
-            PosApiLogger::error('orders.create.failed', ['message' => $e->getMessage()]);
-
             return $this->posServerError($e);
         }
     }

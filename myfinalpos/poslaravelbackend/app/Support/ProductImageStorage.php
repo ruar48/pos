@@ -62,21 +62,8 @@ class ProductImageStorage
         $fullPath = $directory.DIRECTORY_SEPARATOR.$filename;
 
         if (@file_put_contents($fullPath, $binary) === false) {
-            PosApiLogger::error('product.image.write_failed', [
-                'target_path' => $fullPath,
-                'directory_writable' => is_writable($directory),
-                'binary_bytes' => strlen($binary),
-                'extension' => $extension,
-            ]);
-
             throw new \RuntimeException('Could not save image file.');
         }
-
-        PosApiLogger::info('product.image.write_success', [
-            'target_path' => $fullPath,
-            'binary_bytes' => strlen($binary),
-            'extension' => $extension,
-        ]);
 
         $relativePath = '/uploads/products/'.$filename;
 

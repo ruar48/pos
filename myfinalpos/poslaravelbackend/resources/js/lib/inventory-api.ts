@@ -35,6 +35,10 @@ export type InventoryRow = {
     image_url?: string | null;
     beginning: number;
     added: number;
+    /** Part of `added` put back by a POS void/refund/return. */
+    added_refund: number;
+    /** Part of `added` entered by a person (inventory, product form, import). */
+    added_manual: number;
     deducted: number;
     sold: number;
     ending: number;
@@ -85,6 +89,8 @@ export type InventoryTotals = {
 export type InventoryFilteredTotals = {
     beginning: number;
     added: number;
+    added_refund: number;
+    added_manual: number;
     deducted: number;
     sold: number;
     ending: number;
