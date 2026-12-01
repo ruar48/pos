@@ -41,6 +41,10 @@ const actionStyles: Record<string, { label: string; className: string }> = {
     redeem: { label: 'Redeemed', className: 'bg-amber-500/10 text-amber-600' },
     open_card: { label: 'Card opened', className: 'bg-secondary text-muted-foreground' },
     refund: { label: 'Refund', className: 'bg-destructive/10 text-destructive' },
+    'Refunded points fixed': {
+        label: 'Refunded points fixed',
+        className: 'bg-secondary text-muted-foreground',
+    },
 };
 
 function formatInt(value: number): string {
@@ -266,10 +270,11 @@ export function LoyaltyActivityPanel() {
                             </thead>
                             <tbody className="divide-y divide-border/40">
                                 {rows.map((row) => {
-                                    const style = actionStyles[row.action] ?? {
-                                        label: row.action,
-                                        className: 'bg-secondary text-muted-foreground',
-                                    };
+                                    const style = actionStyles[row.type_label] ??
+                                        actionStyles[row.action] ?? {
+                                            label: row.action,
+                                            className: 'bg-secondary text-muted-foreground',
+                                        };
                                     const positive = row.points_change > 0;
                                     const negative = row.points_change < 0;
 

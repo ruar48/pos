@@ -197,6 +197,7 @@ class AppSettingsService
         // call) could save the rest. Both the tablet and the web send the
         // signed-in user here.
         PosHelpers::requireAdminActor($actorUserId);
+        PosHelpers::rejectLoyaltySwitchOff($input);
 
         $payload = [
             'tax_rate' => max(0.0, min(1.0, round((float) ($input['tax_rate'] ?? 0), 4))),
@@ -207,8 +208,9 @@ class AppSettingsService
             'printer_device' => trim((string) ($input['printer_device'] ?? '')),
             'printer_port' => max(1, min(65535, (int) ($input['printer_port'] ?? 9100))),
             'allow_negative_stock' => ! empty($input['allow_negative_stock']),
-            'loyalty_enabled' => ! empty($input['loyalty_enabled']),
-            'loyalty_points_per_unit' => max(0, (int) ($input['loyalty_points_per_unit'] ?? 50)),
+            // Locked on - see PosHelpers::loyaltySettings().
+            'loyalty_enabled' => true,
+            'loyalty_points_per_unit' => max(1, (int) ($input['loyalty_points_per_unit'] ?? 50)),
             'loyalty_spend_unit' => max(0.01, round((float) ($input['loyalty_spend_unit'] ?? 1000), 2)),
             'loyalty_redeem_points_per_peso' => max(1, (int) ($input['loyalty_redeem_points_per_peso'] ?? 10)),
             'currency_symbol' => trim((string) ($input['currency_symbol'] ?? 'PHP')) ?: 'PHP',
@@ -523,8 +525,8 @@ class AppSettingsService
                 min(65535, (int) ($data['printer_port'] ?? $defaults['printer_port'])),
             ),
             'allow_negative_stock' => ((int) ($data['allow_negative_stock'] ?? 0)) === 1,
-            'loyalty_enabled' => ((int) ($data['loyalty_enabled'] ?? 1)) === 1,
-            'loyalty_points_per_unit' => max(0, (int) ($data['loyalty_points_per_unit'] ?? $defaults['loyalty_points_per_unit'])),
+            'loyalty_enabled' => true,
+            'loyalty_points_per_unit' => max(1, (int) ($data['loyalty_points_per_unit'] ?? $defaults['loyalty_points_per_unit'])),
             'loyalty_spend_unit' => max(0.01, (float) ($data['loyalty_spend_unit'] ?? $defaults['loyalty_spend_unit'])),
             'loyalty_redeem_points_per_peso' => max(1, (int) ($data['loyalty_redeem_points_per_peso'] ?? $defaults['loyalty_redeem_points_per_peso'])),
             'currency_symbol' => (string) ($data['currency_symbol'] ?? $defaults['currency_symbol']),

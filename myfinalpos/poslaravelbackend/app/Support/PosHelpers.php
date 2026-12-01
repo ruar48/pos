@@ -581,7 +581,7 @@ class PosHelpers
             return $defaults;
         }
 
-        $select = ['loyalty_enabled'];
+        $select = ['id'];
         if (self::columnExists('app_settings', 'loyalty_points_per_unit')) {
             $select[] = 'loyalty_points_per_unit';
         }
@@ -603,11 +603,40 @@ class PosHelpers
         $data = (array) $row;
 
         return [
-            'loyalty_enabled' => ((int) ($data['loyalty_enabled'] ?? 1)) === 1,
-            'loyalty_points_per_unit' => max(0, (int) ($data['loyalty_points_per_unit'] ?? 50)),
+            // Locked on: a switched-off program silently stopped points for every
+            // customer (Oct 11-13, 2026), so the stored flag is ignored and the
+            // rate cannot fall to 0.
+            'loyalty_enabled' => true,
+            'loyalty_points_per_unit' => max(1, (int) ($data['loyalty_points_per_unit'] ?? 50)),
             'loyalty_spend_unit' => max(0.01, (float) ($data['loyalty_spend_unit'] ?? 1000)),
             'loyalty_redeem_points_per_peso' => max(1, (int) ($data['loyalty_redeem_points_per_peso'] ?? 10)),
         ];
+    }
+
+    /**
+     * Refuses a settings save that would stop points: switching the loyalty
+     * program off, or a rate of 0 points (older tablets still offer both).
+     * Throws before anything is written; fields left out are fine.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public static function rejectLoyaltySwitchOff(array $input): void
+    {
+        $off = isset($input['loyalty_enabled'])
+            && ! filter_var($input['loyalty_enabled'], FILTER_VALIDATE_BOOLEAN);
+        $zeroRate = isset($input['loyalty_points_per_unit'])
+            && (int) $input['loyalty_points_per_unit'] < 1;
+
+        if (! $off && ! $zeroRate) {
+            return;
+        }
+
+        throw new HttpResponseException(response()->json([
+            'success' => false,
+            'message' => $off
+                ? 'The Loyalty Program cannot be turned off. Settings were not saved.'
+                : 'Points earned must be at least 1. Settings were not saved.',
+        ], 422));
     }
 
     public static function isLoyaltyProgramEnabled(): bool

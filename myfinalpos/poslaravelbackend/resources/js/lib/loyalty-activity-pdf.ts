@@ -4,13 +4,6 @@ import type {
     LoyaltyActivityTotals,
 } from '@/lib/loyalty-api';
 
-export const loyaltyActionLabels: Record<string, string> = {
-    earn: 'Earned',
-    redeem: 'Redeemed',
-    open_card: 'Card opened',
-    refund: 'Refund',
-};
-
 function parseDate(value: string): Date | null {
     const date = new Date(value.replace(' ', 'T'));
 
@@ -82,7 +75,7 @@ export async function downloadLoyaltyActivityPdf(
             formatActivityDate(row.created_at),
             formatActivityTime(row.created_at),
             row.customer_name ?? `Customer #${row.customer_id}`,
-            loyaltyActionLabels[row.action] ?? row.action,
+            row.type_label,
             row.points_change > 0 ? `+${row.points_change}` : String(row.points_change),
             row.points_balance_after.toLocaleString(),
             row.receipt_number ?? '',

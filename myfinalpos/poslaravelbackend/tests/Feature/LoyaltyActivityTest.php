@@ -83,6 +83,23 @@ test('activity filters by type, customer and date', function () {
         ->and($ranged->json('totals.redeemed'))->toBe(0);
 });
 
+test('a refund correction is labelled as fixed but still counts as a refund', function () {
+    seedLoyaltyActivity();
+    $customer = DB::table('customers')->value('id');
+    foreach (['Refunded points fixed - order #12', 'Removed 5 earned points - refund of order #12'] as $description) {
+        DB::table('loyalty_point_logs')->insert([
+            'customer_id' => $customer, 'order_id' => 12, 'action' => 'refund', 'points_change' => -5,
+            'points_balance_after' => 15, 'description' => $description, 'created_at' => '2026-10-07 09:00:00',
+        ]);
+    }
+    $this->actingAs(loyaltyAdmin());
+
+    $response = $this->getJson('/pos/loyalty/activity?action=refund')->assertOk();
+
+    expect(array_column($response->json('data'), 'type_label'))->toBe(['Refund', 'Refunded points fixed'])
+        ->and($response->json('totals.earned'))->toBe(40);
+});
+
 test('guests cannot read loyalty activity', function () {
     $this->getJson('/pos/loyalty/activity')->assertUnauthorized();
 });

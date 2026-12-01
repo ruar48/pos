@@ -282,15 +282,16 @@ class CustomerLoyaltyService
         }
 
         $row = DB::selectOne(
-            'SELECT loyalty_enabled, loyalty_points_per_unit, loyalty_spend_unit, loyalty_redeem_points_per_peso
+            'SELECT loyalty_points_per_unit, loyalty_spend_unit, loyalty_redeem_points_per_peso
              FROM app_settings
              ORDER BY id ASC
              LIMIT 1',
         );
 
         return [
-            'loyalty_enabled' => ((int) ($row->loyalty_enabled ?? 1)) === 1,
-            'loyalty_points_per_unit' => (int) ($row->loyalty_points_per_unit ?? 50),
+            // Locked on - see PosHelpers::loyaltySettings().
+            'loyalty_enabled' => true,
+            'loyalty_points_per_unit' => max(1, (int) ($row->loyalty_points_per_unit ?? 50)),
             'loyalty_spend_unit' => (float) ($row->loyalty_spend_unit ?? 1000),
             'loyalty_redeem_points_per_peso' => (int) ($row->loyalty_redeem_points_per_peso ?? 10),
         ];
@@ -306,8 +307,9 @@ class CustomerLoyaltyService
             throw new \RuntimeException('POS settings are not ready.');
         }
 
-        $enabled = ! empty($input['loyalty_enabled']);
-        $pointsPerUnit = max(0, (int) ($input['loyalty_points_per_unit'] ?? 50));
+        PosHelpers::rejectLoyaltySwitchOff($input);
+
+        $pointsPerUnit = max(1, (int) ($input['loyalty_points_per_unit'] ?? 50));
         $spendUnit = max(0.01, round((float) ($input['loyalty_spend_unit'] ?? 1000), 2));
         $redeemPerPeso = max(1, (int) ($input['loyalty_redeem_points_per_peso'] ?? 10));
 
@@ -317,7 +319,7 @@ class CustomerLoyaltyService
             DB::table('app_settings')
                 ->where('id', (int) $row->id)
                 ->update([
-                    'loyalty_enabled' => $enabled ? 1 : 0,
+                    'loyalty_enabled' => 1,
                     'loyalty_points_per_unit' => $pointsPerUnit,
                     'loyalty_spend_unit' => $spendUnit,
                     'loyalty_redeem_points_per_peso' => $redeemPerPeso,
@@ -329,7 +331,7 @@ class CustomerLoyaltyService
                 'tax_rate' => PosHelpers::taxRate(),
                 'auto_print_receipt' => 1,
                 'allow_negative_stock' => 0,
-                'loyalty_enabled' => $enabled ? 1 : 0,
+                'loyalty_enabled' => 1,
                 'loyalty_points_per_unit' => $pointsPerUnit,
                 'loyalty_spend_unit' => $spendUnit,
                 'loyalty_redeem_points_per_peso' => $redeemPerPeso,

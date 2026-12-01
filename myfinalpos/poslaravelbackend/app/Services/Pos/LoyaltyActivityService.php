@@ -26,6 +26,9 @@ class LoyaltyActivityService
         'refund' => 'Refund',
     ];
 
+    /** Description prefix of refund entries made by a points correction. */
+    private const REFUND_FIX_LABEL = 'Refunded points fixed';
+
     /**
      * @param  array{action?: string, q?: string, from?: string, to?: string}  $filters
      * @return array{data: array<int, array<string, mixed>>, totals: array<string, int>}
@@ -114,6 +117,7 @@ class LoyaltyActivityService
 
             return PosHelpers::loyaltyPointLogRowToArray($data) + [
                 'customer_name' => $data['customer_name'] ?? null,
+                'type_label' => $this->typeLabel($data),
                 'receipt_number' => $orderId > 0
                     ? 'INV-'.str_pad((string) $orderId, 6, '0', STR_PAD_LEFT)
                     : null,
@@ -163,7 +167,7 @@ class LoyaltyActivityService
                 $created?->format('M j, Y') ?? $row['created_at'],
                 $created?->format('g:i A') ?? '',
                 $row['customer_name'] ?? 'Customer #'.$row['customer_id'],
-                self::ACTION_LABELS[$row['action']] ?? $row['action'],
+                $row['type_label'],
                 $row['points_change'],
                 $row['points_balance_after'],
                 $row['receipt_number'] ?? '',
@@ -188,6 +192,22 @@ class LoyaltyActivityService
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    /**
+     * A correction keeps action "refund" so totals and later refunds still
+     * count it; only its label differs.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function typeLabel(array $row): string
+    {
+        $action = (string) ($row['action'] ?? '');
+        if ($action === 'refund' && str_starts_with((string) ($row['description'] ?? ''), self::REFUND_FIX_LABEL)) {
+            return self::REFUND_FIX_LABEL;
+        }
+
+        return self::ACTION_LABELS[$action] ?? $action;
     }
 
     private function periodLabel(array $filters): string

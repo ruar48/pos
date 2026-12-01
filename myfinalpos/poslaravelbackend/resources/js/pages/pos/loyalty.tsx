@@ -591,109 +591,104 @@ export default function PosLoyalty() {
                                 app.
                             </p>
 
-                            <label className="mb-5 flex cursor-pointer items-center justify-between rounded-xl border border-border/60 bg-secondary/20 px-4 py-3">
+                            <label className="mb-5 flex cursor-not-allowed items-center justify-between rounded-xl border border-border/60 bg-secondary/20 px-4 py-3">
                                 <div>
                                     <p className="font-semibold text-foreground">
                                         Loyalty Program
                                     </p>
                                     <p className="text-sm text-muted-foreground">
-                                        Let registered customers earn and redeem points
+                                        Always on — registered customers earn and redeem
+                                        points
                                     </p>
                                 </div>
                                 <input
                                     type="checkbox"
-                                    checked={settingsForm.loyalty_enabled}
-                                    onChange={(e) =>
-                                        setSettingsForm((f) => ({
-                                            ...f,
-                                            loyalty_enabled: e.target.checked,
-                                        }))
-                                    }
-                                    className="size-5 accent-primary"
+                                    checked
+                                    disabled
+                                    readOnly
+                                    className="size-5 cursor-not-allowed accent-primary"
                                 />
                             </label>
 
-                            {settingsForm.loyalty_enabled && (
-                                <div className="grid gap-4 md:grid-cols-3">
-                                    <div>
-                                        <Label htmlFor="loyalty-points">Points earned</Label>
-                                        <div className="relative mt-1.5">
-                                            <Star className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                                            <Input
-                                                id="loyalty-points"
-                                                type="number"
-                                                min={0}
-                                                className="pl-9"
-                                                value={settingsForm.loyalty_points_per_unit}
-                                                onChange={(e) =>
-                                                    setSettingsForm((f) => ({
-                                                        ...f,
-                                                        loyalty_points_per_unit: Math.max(
-                                                            0,
-                                                            parseInt(e.target.value, 10) || 0,
-                                                        ),
-                                                    }))
-                                                }
-                                            />
-                                        </div>
-                                        <p className="mt-1.5 text-xs text-muted-foreground">
-                                            Example: {earnPreview}
-                                        </p>
+                            <div className="grid gap-4 md:grid-cols-3">
+                                <div>
+                                    <Label htmlFor="loyalty-points">Points earned</Label>
+                                    <div className="relative mt-1.5">
+                                        <Star className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                        <Input
+                                            id="loyalty-points"
+                                            type="number"
+                                            min={1}
+                                            className="pl-9"
+                                            value={settingsForm.loyalty_points_per_unit}
+                                            onChange={(e) =>
+                                                setSettingsForm((f) => ({
+                                                    ...f,
+                                                    loyalty_points_per_unit: Math.max(
+                                                        1,
+                                                        parseInt(e.target.value, 10) || 1,
+                                                    ),
+                                                }))
+                                            }
+                                        />
                                     </div>
-                                    <div>
-                                        <Label htmlFor="loyalty-spend">
-                                            Spend amount for points
-                                        </Label>
-                                        <div className="relative mt-1.5">
-                                            <Wallet className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                                            <Input
-                                                id="loyalty-spend"
-                                                type="number"
-                                                min={0.01}
-                                                step={0.01}
-                                                className="pl-9"
-                                                value={settingsForm.loyalty_spend_unit}
-                                                onChange={(e) =>
-                                                    setSettingsForm((f) => ({
-                                                        ...f,
-                                                        loyalty_spend_unit: Math.max(
-                                                            0.01,
-                                                            parseFloat(e.target.value) || 0,
-                                                        ),
-                                                    }))
-                                                }
-                                            />
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <Label htmlFor="loyalty-redeem">
-                                            Points needed for ₱1 discount
-                                        </Label>
-                                        <div className="relative mt-1.5">
-                                            <Sparkles className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                                            <Input
-                                                id="loyalty-redeem"
-                                                type="number"
-                                                min={1}
-                                                className="pl-9"
-                                                value={settingsForm.loyalty_redeem_points_per_peso}
-                                                onChange={(e) =>
-                                                    setSettingsForm((f) => ({
-                                                        ...f,
-                                                        loyalty_redeem_points_per_peso: Math.max(
-                                                            1,
-                                                            parseInt(e.target.value, 10) || 1,
-                                                        ),
-                                                    }))
-                                                }
-                                            />
-                                        </div>
-                                        <p className="mt-1.5 text-xs text-muted-foreground">
-                                            {redeemPreview}
-                                        </p>
+                                    <p className="mt-1.5 text-xs text-muted-foreground">
+                                        Example: {earnPreview}
+                                    </p>
+                                </div>
+                                <div>
+                                    <Label htmlFor="loyalty-spend">
+                                        Spend amount for points
+                                    </Label>
+                                    <div className="relative mt-1.5">
+                                        <Wallet className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                        <Input
+                                            id="loyalty-spend"
+                                            type="number"
+                                            min={0.01}
+                                            step={0.01}
+                                            className="pl-9"
+                                            value={settingsForm.loyalty_spend_unit}
+                                            onChange={(e) =>
+                                                setSettingsForm((f) => ({
+                                                    ...f,
+                                                    loyalty_spend_unit: Math.max(
+                                                        0.01,
+                                                        parseFloat(e.target.value) || 0,
+                                                    ),
+                                                }))
+                                            }
+                                        />
                                     </div>
                                 </div>
-                            )}
+                                <div>
+                                    <Label htmlFor="loyalty-redeem">
+                                        Points needed for ₱1 discount
+                                    </Label>
+                                    <div className="relative mt-1.5">
+                                        <Sparkles className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                        <Input
+                                            id="loyalty-redeem"
+                                            type="number"
+                                            min={1}
+                                            className="pl-9"
+                                            value={settingsForm.loyalty_redeem_points_per_peso}
+                                            onChange={(e) =>
+                                                setSettingsForm((f) => ({
+                                                    ...f,
+                                                    loyalty_redeem_points_per_peso: Math.max(
+                                                        1,
+                                                        parseInt(e.target.value, 10) || 1,
+                                                    ),
+                                                }))
+                                            }
+                                        />
+                                    </div>
+                                    <p className="mt-1.5 text-xs text-muted-foreground">
+                                        {redeemPreview}
+                                    </p>
+                                </div>
+                            </div>
 
                             <div className="mt-5 flex flex-wrap gap-2">
                                 <Button onClick={saveProgramSettings} disabled={savingSettings}>

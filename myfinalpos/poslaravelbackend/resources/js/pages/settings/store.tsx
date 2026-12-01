@@ -152,14 +152,18 @@ function ToggleRow({
     description,
     checked,
     onChange,
+    disabled = false,
 }: {
     label: string;
     description: string;
     checked: boolean;
-    onChange: (value: boolean) => void;
+    onChange?: (value: boolean) => void;
+    disabled?: boolean;
 }) {
     return (
-        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border/60 bg-secondary/20 px-4 py-3">
+        <label
+            className={`flex items-start justify-between gap-4 rounded-xl border border-border/60 bg-secondary/20 px-4 py-3 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+        >
             <div>
                 <p className="font-medium text-foreground">{label}</p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
@@ -169,7 +173,8 @@ function ToggleRow({
             <input
                 type="checkbox"
                 checked={checked}
-                onChange={(e) => onChange(e.target.checked)}
+                disabled={disabled}
+                onChange={(e) => onChange?.(e.target.checked)}
                 className="mt-1 size-4 accent-primary"
             />
         </label>
@@ -892,60 +897,58 @@ export default function StoreSettingsPage() {
                 )}
                 <ToggleRow
                     label="Loyalty Program"
-                    description="Let registered customers earn and redeem points"
-                    checked={form.loyalty_enabled}
-                    onChange={(value) => update('loyalty_enabled', value)}
+                    description="Always on — registered customers earn and redeem points"
+                    checked
+                    disabled
                 />
-                {form.loyalty_enabled && (
-                    <div className="grid gap-3 rounded-xl border border-border/60 bg-secondary/10 p-4 md:grid-cols-3">
-                        <div className="grid gap-2">
-                            <Label>Points Earned</Label>
-                            <Input
-                                type="number"
-                                min={0}
-                                value={form.loyalty_points_per_unit}
-                                onChange={(e) =>
-                                    update(
-                                        'loyalty_points_per_unit',
-                                        Number(e.target.value),
-                                    )
-                                }
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label>Spend Amount For Points</Label>
-                            <Input
-                                type="number"
-                                min={1}
-                                step={0.01}
-                                value={form.loyalty_spend_unit}
-                                onChange={(e) =>
-                                    update(
-                                        'loyalty_spend_unit',
-                                        Number(e.target.value),
-                                    )
-                                }
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label>
-                                Points Needed For {form.currency_symbol}1
-                                Discount
-                            </Label>
-                            <Input
-                                type="number"
-                                min={1}
-                                value={form.loyalty_redeem_points_per_peso}
-                                onChange={(e) =>
-                                    update(
-                                        'loyalty_redeem_points_per_peso',
-                                        Number(e.target.value),
-                                    )
-                                }
-                            />
-                        </div>
+                <div className="grid gap-3 rounded-xl border border-border/60 bg-secondary/10 p-4 md:grid-cols-3">
+                    <div className="grid gap-2">
+                        <Label>Points Earned</Label>
+                        <Input
+                            type="number"
+                            min={1}
+                            value={form.loyalty_points_per_unit}
+                            onChange={(e) =>
+                                update(
+                                    'loyalty_points_per_unit',
+                                    Number(e.target.value),
+                                )
+                            }
+                        />
                     </div>
-                )}
+                    <div className="grid gap-2">
+                        <Label>Spend Amount For Points</Label>
+                        <Input
+                            type="number"
+                            min={1}
+                            step={0.01}
+                            value={form.loyalty_spend_unit}
+                            onChange={(e) =>
+                                update(
+                                    'loyalty_spend_unit',
+                                    Number(e.target.value),
+                                )
+                            }
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label>
+                            Points Needed For {form.currency_symbol}1
+                            Discount
+                        </Label>
+                        <Input
+                            type="number"
+                            min={1}
+                            value={form.loyalty_redeem_points_per_peso}
+                            onChange={(e) =>
+                                update(
+                                    'loyalty_redeem_points_per_peso',
+                                    Number(e.target.value),
+                                )
+                            }
+                        />
+                    </div>
+                </div>
             </SettingsSection>
 
             {account && (

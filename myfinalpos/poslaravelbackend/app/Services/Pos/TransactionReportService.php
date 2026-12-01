@@ -269,7 +269,7 @@ class TransactionReportService
 
             $row = [
                 'id' => $orderId,
-                'receipt_number' => 'RCP-'.str_pad((string) $orderId, 6, '0', STR_PAD_LEFT),
+                'receipt_number' => 'INV-'.str_pad((string) $orderId, 6, '0', STR_PAD_LEFT),
                 'date' => $created->format('d M Y'),
                 'time' => strtolower($created->format('g:ia')),
                 'created_at' => $created->toIso8601String(),

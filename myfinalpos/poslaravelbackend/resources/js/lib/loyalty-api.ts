@@ -70,6 +70,7 @@ export type LoyaltyActivityRow = {
     order_id: number | null;
     receipt_number: string | null;
     action: LoyaltyActivityAction | string;
+    type_label: string;
     points_change: number;
     points_balance_after: number;
     order_amount: number | null;
