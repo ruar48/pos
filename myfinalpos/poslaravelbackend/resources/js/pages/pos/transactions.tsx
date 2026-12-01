@@ -10,7 +10,7 @@ import {
     Search,
     type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -34,11 +34,15 @@ import { dashboard } from '@/routes';
  * range, not just what's currently on screen. */
 const EXPORT_PAGE_SIZE = 100;
 
+/** A full receipt number, e.g. "INV-013684" (same rule as the server). */
+const RECEIPT_SEARCH = /^INV[\s#-]*\d{1,10}$/i;
+
 async function fetchAllTransactionRows(options: {
     view: TransactionView;
     start: string;
     end: string;
     search?: string;
+    allDates?: boolean;
     unit?: string;
 }): Promise<(TransactionOrderRow | TransactionPeriodRow)[]> {
     const rows: (TransactionOrderRow | TransactionPeriodRow)[] = [];
@@ -374,6 +378,8 @@ export default function PosTransactions() {
     const [tab, setTab] = useState<TransactionView>('details');
     const [start, setStart] = useState(() => isoDateStartOfMonth());
     const [end, setEnd] = useState(today);
+    const [searchInput, setSearchInput] = useState('');
+    /** What is actually searched: the input, once typing pauses. */
     const [search, setSearch] = useState('');
     const [unit, setUnit] = useState('');
     const [unitOptions, setUnitOptions] = useState<string[]>([]);
@@ -385,8 +391,27 @@ export default function PosTransactions() {
     const [data, setData] = useState<TransactionReportData | null>(null);
     const [expandedId, setExpandedId] = useState<number | null>(null);
 
+    const isOrderTab = tab === 'details' || tab === 'transactions';
+    // A receipt number is looked up on every date; other searches keep the range.
+    const allDates = isOrderTab && RECEIPT_SEARCH.test(search);
+
+    // Only the newest request may fill the table; a slow older search must
+    // not replace the results of a later one.
+    const loadSeq = useRef(0);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            const next = searchInput.trim();
+            if (next === search) return;
+            setSearch(next);
+            setPage(1);
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [searchInput, search]);
+
     const load = useCallback(
         async (opts?: { silent?: boolean; nextPage?: number }) => {
+            const seq = ++loadSeq.current;
             if (opts?.silent) setRefreshing(true);
             else setLoading(true);
 
@@ -397,21 +422,26 @@ export default function PosTransactions() {
                     end,
                     page: opts?.nextPage ?? page,
                     perPage,
-                    search: tab === 'details' || tab === 'transactions' ? search : undefined,
-                    unit: tab === 'details' || tab === 'transactions' ? unit : undefined,
+                    search: isOrderTab ? search : undefined,
+                    allDates,
+                    unit: isOrderTab ? unit : undefined,
                 });
+                if (seq !== loadSeq.current) return;
                 setData(result);
                 setExpandedId(null);
             } catch (error) {
+                if (seq !== loadSeq.current) return;
                 toast.error(
                     error instanceof Error ? error.message : 'Failed to load transactions',
                 );
             } finally {
-                setLoading(false);
-                setRefreshing(false);
+                if (seq === loadSeq.current) {
+                    setLoading(false);
+                    setRefreshing(false);
+                }
             }
         },
-        [tab, start, end, page, perPage, search, unit],
+        [tab, isOrderTab, start, end, page, perPage, search, allDates, unit],
     );
 
     useEffect(() => {
@@ -419,16 +449,26 @@ export default function PosTransactions() {
     }, [load]);
 
     useEffect(() => {
+        let cancelled = false;
         fetchTransactionUnits({ start, end, search })
             .then((options) => {
+                if (cancelled) return;
                 setUnitOptions(options);
                 setUnit((current) => (options.includes(current) ? current : ''));
             })
-            .catch(() => setUnitOptions([]));
+            .catch(() => !cancelled && setUnitOptions([]));
+        return () => {
+            cancelled = true;
+        };
     }, [start, end, search]);
 
     const handleGo = () => {
         setPage(1);
+        const next = searchInput.trim();
+        if (next !== search) {
+            setSearch(next); // reloads through the effect above
+            return;
+        }
         void load({ nextPage: 1 });
     };
 
@@ -449,13 +489,16 @@ export default function PosTransactions() {
                 view: tab,
                 start,
                 end,
-                search: tab === 'details' || tab === 'transactions' ? search : undefined,
-                unit: tab === 'details' || tab === 'transactions' ? unit : undefined,
+                search: isOrderTab ? search : undefined,
+                allDates,
+                unit: isOrderTab ? unit : undefined,
             });
             if (tab === 'details' || tab === 'transactions') {
                 const rows = allRows.filter(isOrderRow);
                 downloadCsv(
-                    `transactions-${tab}-${start}-${end}.csv`,
+                    allDates
+                        ? `transactions-${tab}-search.csv`
+                        : `transactions-${tab}-${start}-${end}.csv`,
                     [
                         'Receipt',
                         'Date',
@@ -608,6 +651,7 @@ export default function PosTransactions() {
                                 type="date"
                                 value={start}
                                 max={end}
+                                disabled={allDates}
                                 onChange={(e) => setStart(e.target.value)}
                                 className="mt-1 w-40"
                             />
@@ -619,6 +663,7 @@ export default function PosTransactions() {
                                 type="date"
                                 value={end}
                                 min={start}
+                                disabled={allDates}
                                 onChange={(e) => setEnd(e.target.value)}
                                 className="mt-1 w-40"
                             />
@@ -633,10 +678,10 @@ export default function PosTransactions() {
                                     <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                                     <Input
                                         id="tx-search"
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
+                                        value={searchInput}
+                                        onChange={(e) => setSearchInput(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && handleGo()}
-                                        placeholder="Receipt, cashier, customer, item…"
+                                        placeholder="INV number (any date), cashier, customer, item…"
                                         className="pl-9"
                                     />
                                 </div>
@@ -667,6 +712,8 @@ export default function PosTransactions() {
                     <p className="mt-2 text-xs text-muted-foreground">
                         Defaults to this month through today. Widen the range to see older
                         sales. Transactions can be viewed for a maximum 2-month date range.
+                        Search a receipt number (e.g. INV-013684) to find it on any date — From
+                        and To are ignored.
                         Search for an item first, then use Unit to narrow it down to a specific
                         variant (e.g. "1 KILO").
                         Refunds are processed on the POS tablet under Orders — not from this
@@ -749,7 +796,9 @@ export default function PosTransactions() {
                         </div>
                     ) : !data || data.rows.length === 0 ? (
                         <p className="py-16 text-center text-muted-foreground">
-                            No transactions in this date range.
+                            {allDates
+                                ? `Receipt "${search}" was not found on any date.`
+                                : 'No transactions in this date range.'}
                         </p>
                     ) : tab === 'details' ? (
                         <div className="divide-y divide-border/60">

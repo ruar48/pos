@@ -100,6 +100,8 @@ export async function fetchTransactionReport(options: {
     page?: number;
     perPage?: number;
     search?: string;
+    /** Receipt-number search: find it on any date, ignoring start/end. */
+    allDates?: boolean;
     unit?: string;
 }): Promise<TransactionReportData> {
     const query = buildQuery({
@@ -109,6 +111,7 @@ export async function fetchTransactionReport(options: {
         page: options.page ?? 1,
         per_page: options.perPage ?? 25,
         search: options.search,
+        all_dates: options.allDates ? '1' : undefined,
         unit: options.unit,
     });
 

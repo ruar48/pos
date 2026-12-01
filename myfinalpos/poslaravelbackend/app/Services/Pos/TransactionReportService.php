@@ -30,11 +30,16 @@ class TransactionReportService
             throw new \InvalidArgumentException('view must be details, transactions, hourly, daily, or monthly');
         }
 
-        $this->assertRangeWithinTwoMonths($startDt, $endDt);
-
         if (in_array($view, ['details', 'transactions'], true)) {
-            return $this->orderRows($startDt, $endDt, $start, $end, $view, $page, $perPage, $search, $unit);
+            $receiptId = $this->allDatesReceiptId($request, $search);
+            if ($receiptId === null) {
+                $this->assertRangeWithinTwoMonths($startDt, $endDt);
+            }
+
+            return $this->orderRows($startDt, $endDt, $start, $end, $view, $page, $perPage, $search, $unit, $receiptId);
         }
+
+        $this->assertRangeWithinTwoMonths($startDt, $endDt);
 
         return $this->periodRows($startDt, $endDt, $view, $page, $perPage);
     }
@@ -77,6 +82,21 @@ class TransactionReportService
         return array_map(static fn ($row) => (string) $row->variety_name, $rows);
     }
 
+    /**
+     * Order id when the search is a full receipt number ("INV-013684") and the
+     * page asked for all dates: that receipt is found no matter when it was
+     * sold. Any other search stays inside the date range.
+     */
+    private function allDatesReceiptId(Request $request, string $search): ?int
+    {
+        if (! $request->boolean('all_dates')
+            || ! preg_match('/^INV[\s#-]*0*(\d{1,10})$/i', $search, $match)) {
+            return null;
+        }
+
+        return (int) $match[1];
+    }
+
     private function assertRangeWithinTwoMonths(string $startDt, string $endDt): void
     {
         $start = Carbon::parse($startDt);
@@ -99,6 +119,7 @@ class TransactionReportService
         int $perPage,
         string $search,
         string $unit = '',
+        ?int $receiptId = null,
     ): array {
         if (! Schema::hasTable('orders')) {
             return $this->emptyPayload($view, $startDt, $endDt, $page, $perPage, 0);
@@ -107,7 +128,14 @@ class TransactionReportService
         $refundJoin = $this->refundJoin();
         $refundAmount = $this->refundAmountExpr();
         $netExpr = "(o.total_amount - {$refundAmount})";
-        [$dateFilterSql, $dateParams] = $this->reportService->orderCreatedAtDateFilterSql($start, $end);
+        if ($receiptId !== null) {
+            // One exact receipt: no other filter applies.
+            $search = '';
+            $unit = '';
+        }
+        [$dateFilterSql, $dateParams] = $receiptId !== null
+            ? ['o.id = :receipt_id', ['receipt_id' => $receiptId]]
+            : $this->reportService->orderCreatedAtDateFilterSql($start, $end);
         $searchSql = '';
         $params = $dateParams;
 
